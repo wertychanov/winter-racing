@@ -5,20 +5,31 @@ on:
 
 jobs:
   build:
+    name: Build IPA
     runs-on: macos-14
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Download repository
+        uses: actions/checkout@v4
+
+      - name: Check ZIP
+        run: |
+          ls -la
+          unzip -l WinterRacingSwift_iOS_project.zip
 
       - name: Extract project
         run: |
           unzip -q WinterRacingSwift_iOS_project.zip -d source
-          cd source/WinterRacingSwift
 
-      - name: Build IPA
+      - name: Find Xcode project
         run: |
-          cd source/WinterRacingSwift
+          find source -name "*.xcodeproj"
+
+      - name: Build application
+        run: |
+          PROJECT=$(find source -name "*.xcodeproj" -print -quit)
           xcodebuild \
-            -project WinterRacing.xcodeproj \
+            -project "$PROJECT" \
             -scheme WinterRacing \
             -configuration Release \
             -sdk iphoneos \
@@ -28,11 +39,12 @@ jobs:
 
       - name: Package IPA
         run: |
-          mkdir Payload
-          cp -R "$RUNNER_TEMP/Game.xcarchive/Products/Applications/WinterRacing.app" Payload/
+          mkdir -p Payload
+          cp -R "$RUNNER_TEMP/Game.xcarchive/Products/Applications/"*.app Payload/
           zip -qr WinterRacing.ipa Payload
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
         with:
           name: WinterRacing-IPA
           path: WinterRacing.ipa
