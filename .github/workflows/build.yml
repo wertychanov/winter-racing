@@ -1,0 +1,38 @@
+name: Build Winter Racing IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract project
+        run: |
+          unzip -q WinterRacingSwift_iOS_project.zip -d source
+          cd source/WinterRacingSwift
+
+      - name: Build IPA
+        run: |
+          cd source/WinterRacingSwift
+          xcodebuild \
+            -project WinterRacing.xcodeproj \
+            -scheme WinterRacing \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath "$RUNNER_TEMP/Game.xcarchive" \
+            archive \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package IPA
+        run: |
+          mkdir Payload
+          cp -R "$RUNNER_TEMP/Game.xcarchive/Products/Applications/WinterRacing.app" Payload/
+          zip -qr WinterRacing.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WinterRacing-IPA
+          path: WinterRacing.ipa
