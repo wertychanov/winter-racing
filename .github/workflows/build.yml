@@ -1,54 +1,44 @@
 name: Build Winter Racing IPA
 
 on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
-
-permissions:
-  contents: read
 
 jobs:
   build:
-    name: Build iOS IPA
     runs-on: macos-15
+    timeout-minutes: 30
 
     steps:
-      - name: Checkout repository
+      - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Extract game ZIP
-        run: |
-          unzip -o WinterRacingSwift_iOS_project.zip -d source
-          find source -name "*.xcodeproj"
-
-      - name: Select Xcode project
-        run: |
-          PROJECT=$(find source -name "*.xcodeproj" -print -quit)
-          echo "PROJECT=$PROJECT" >> "$GITHUB_ENV"
-
-      - name: Show build schemes
-        run: |
-          xcodebuild -list -project "$PROJECT"
-
-      - name: Build iOS app
+      - name: Build .app without code signing
         run: |
           xcodebuild \
-            -project "$PROJECT" \
+            -project WinterRacing.xcodeproj \
             -scheme WinterRacing \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            clean build
 
-      - name: Package IPA
+      - name: Package into .ipa
         run: |
           mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/*.app Payload/
+          cp -r build/Build/Products/Release-iphoneos/WinterRacing.app Payload/
           zip -r WinterRacing.ipa Payload
 
-      - name: Upload IPA
+      - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: WinterRacing-IPA
           path: WinterRacing.ipa
-          if-no-files-found: error
+
 
