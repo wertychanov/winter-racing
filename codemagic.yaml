@@ -7,9 +7,14 @@ workflows:
     scripts:
       - name: Build .app without signing
         script: |
+          PROJECT_PATH=$(find . -maxdepth 3 -name "*.xcodeproj" | head -n 1)
+          echo "Found project: $PROJECT_PATH"
+          SCHEME_NAME=$(xcodebuild -list -project "$PROJECT_PATH" | awk '/Schemes:/{getline; gsub(/^[ \t]+|[ \t]+$/, ""); print; exit}')
+          echo "Found scheme: $SCHEME_NAME"
+
           xcodebuild \
-            -project WinterRacing.xcodeproj \
-            -scheme WinterRacing \
+            -project "$PROJECT_PATH" \
+            -scheme "$SCHEME_NAME" \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
@@ -20,7 +25,8 @@ workflows:
       - name: Package into .ipa
         script: |
           mkdir -p Payload
-          cp -r build/Build/Products/Release-iphoneos/WinterRacing.app Payload/
+          APP_PATH=$(find build/Build/Products/Release-iphoneos -name "*.app" | head -n 1)
+          cp -r "$APP_PATH" Payload/
           zip -r WinterRacing.ipa Payload
     artifacts:
       - WinterRacing.ipa
