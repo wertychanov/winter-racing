@@ -7,17 +7,13 @@ workflows:
     scripts:
       - name: Build .app
         script: |
-          echo "=== Files in repo ==="
-          find . -maxdepth 4 -not -path '*/.*'
-
           PROJECT_PATH=$(find . -name "*.xcodeproj" | head -n 1)
 
           if [ -z "$PROJECT_PATH" ]; then
-            echo "Installing xcodegen..."
             brew install xcodegen
 
             python3 -c '
-          import glob, os
+          import glob
           plists = glob.glob("**/Info.plist", recursive=True)
           plist_line = f"INFOPLIST_FILE: {plists[0]}" if plists else "GENERATE_INFOPLIST_FILE: YES"
           yml = f"""name: WinterRacing
@@ -52,7 +48,7 @@ workflows:
 
           xcodebuild \
             -project "$PROJECT_PATH" \
-            -alltargets \
+            -scheme WinterRacing \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
