@@ -10,7 +10,7 @@ workflows:
           PROJECT_PATH=$(find . -name "*.xcodeproj" | head -n 1)
 
           if [ -z "$PROJECT_PATH" ]; then
-            brew install xcodegen
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
 
             python3 -c '
           import glob
@@ -23,7 +23,7 @@ workflows:
             WinterRacing:
               type: application
               platform: iOS
-              deploymentTarget: "14.0"
+              deploymentTarget: "15.0"
               sources:
                 - path: .
                   excludes:
