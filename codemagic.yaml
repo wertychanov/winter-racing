@@ -10,19 +10,17 @@ workflows:
           echo "=== Repo files ==="
           find . -maxdepth 4 -not -path '*/.*'
 
+          rm -rf *.xcodeproj
           HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
 
           python3 -c '
           import glob
-          swift_files = glob.glob("**/*.swift", recursive=True)
-          html_files = glob.glob("**/index.html", recursive=True)
+          swift_files = [f for f in glob.glob("**/*.swift", recursive=True) if not f.startswith("build/")]
+          html_files = [f for f in glob.glob("**/index.html", recursive=True) if not f.startswith("build/")]
           print("Swift files:", swift_files)
           print("HTML files:", html_files)
 
-          sources_list = []
-          for f in swift_files + html_files:
-              sources_list.append(f"      - {f}")
-          sources_yaml = "\n".join(sources_list) if sources_list else "      - ."
+          sources_yaml = "\n".join([f"      - {f}" for f in swift_files + html_files])
 
           yml = f"""name: WinterRacing
           options:
