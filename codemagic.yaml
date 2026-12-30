@@ -5,16 +5,56 @@ workflows:
     environment:
       xcode: latest
     scripts:
-      - name: Build .app without signing
+      - name: Generate Xcode project and Build .app
         script: |
-          PROJECT_PATH=$(find . -maxdepth 3 -name "*.xcodeproj" | head -n 1)
-          echo "Found project: $PROJECT_PATH"
-          TARGET_NAME=$(xcodebuild -list -project "$PROJECT_PATH" | awk '/Targets:/{getline; gsub(/^[ \t]+|[ \t]+$/, ""); print; exit}')
-          echo "Found target: $TARGET_NAME"
+          echo "=== Files in repo ==="
+          find . -maxdepth 4 -not -path '*/.*'
 
+          PROJECT_PATH=$(find . -name "*.xcodeproj" | head -n 1)
+
+          if [ -z "$PROJECT_PATH" ]; then
+            echo "No .xcodeproj found, generating with XcodeGen..."
+            SWIFT_FILES=$(find . -name "*.swift" -exec dirname {} \; | sort -u)
+            HTML_FILE=$(find . -name "index.html" | head -n 1)
+            PLIST_FILE=$(find . -name "Info.plist" | head -n 1)
+
+            cat <<EOF > project.yml
+          name: WinterRacing
+          options:
+            bundleIdPrefix: com.wertychanov
+          targets:
+            WinterRacing:
+              type: application
+              platform: iOS
+              deploymentTarget: "14.0"
+              sources:
+                - path: .
+                  excludes:
+                    - "*.yml"
+                    - "*.yaml"
+                    - "*.md"
+                    - ".git/**"
+              settings:
+                base:
+                  PRODUCT_BUNDLE_IDENTIFIER: com.wertychanov.winterracing
+                  GENERATE_INFOPLIST_FILE: YES
+                  INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+                  INFOPLIST_KEY_UILaunchScreen_Generation: YES
+                  INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait"
+          EOF
+
+            if [ -n "$PLIST_FILE" ]; then
+              sed -i '' "s|GENERATE_INFOPLIST_FILE: YES|INFOPLIST_FILE: $PLIST_FILE|g" project.yml
+            fi
+
+            xcodegen generate
+            PROJECT_PATH="WinterRacing.xcodeproj"
+          fi
+
+          echo "Using project: $PROJECT_PATH"
           xcodebuild \
             -project "$PROJECT_PATH" \
-            -target "$TARGET_NAME" \
+            -alltargets \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
@@ -22,6 +62,7 @@ workflows:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             clean build
+
       - name: Package into .ipa
         script: |
           mkdir -p Payload
