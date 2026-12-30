@@ -7,15 +7,23 @@ workflows:
     scripts:
       - name: Build .app
         script: |
-          PROJECT_PATH=$(find . -name "*.xcodeproj" | head -n 1)
+          echo "=== Repo files ==="
+          find . -maxdepth 4 -not -path '*/.*'
 
-          if [ -z "$PROJECT_PATH" ]; then
-            HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
 
-            python3 -c '
+          python3 -c '
           import glob
-          plists = glob.glob("**/Info.plist", recursive=True)
-          plist_line = f"INFOPLIST_FILE: {plists[0]}" if plists else "GENERATE_INFOPLIST_FILE: YES"
+          swift_files = glob.glob("**/*.swift", recursive=True)
+          html_files = glob.glob("**/index.html", recursive=True)
+          print("Swift files:", swift_files)
+          print("HTML files:", html_files)
+
+          sources_list = []
+          for f in swift_files + html_files:
+              sources_list.append(f"      - {f}")
+          sources_yaml = "\n".join(sources_list) if sources_list else "      - ."
+
           yml = f"""name: WinterRacing
           options:
             bundleIdPrefix: com.wertychanov
@@ -25,31 +33,34 @@ workflows:
               platform: iOS
               deploymentTarget: "15.0"
               sources:
-                - path: .
-                  excludes:
-                    - "*.yml"
-                    - "*.yaml"
-                    - "*.md"
-                    - ".git/**"
-                    - ".github/**"
-                    - "build/**"
+          {sources_yaml}
+              info:
+                path: Info.plist
+                properties:
+                  CFBundleDisplayName: Winter Racing
+                  CFBundleShortVersionString: "1.0"
+                  CFBundleVersion: "1"
+                  LSRequiresIPhoneOS: true
+                  UILaunchScreen: {{}}
+                  UIApplicationSceneManifest:
+                    UIApplicationSupportsMultipleScenes: false
+                  UISupportedInterfaceOrientations:
+                    - UIInterfaceOrientationPortrait
+                    - UIInterfaceOrientationLandscapeLeft
+                    - UIInterfaceOrientationLandscapeRight
               settings:
                 base:
                   PRODUCT_BUNDLE_IDENTIFIER: com.wertychanov.winterracing
-                  {plist_line}
-                  INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
-                  INFOPLIST_KEY_UILaunchScreen_Generation: YES
-                  INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait"
+                  PRODUCT_NAME: WinterRacing
+                  TARGETED_DEVICE_FAMILY: "1,2"
           """
           with open("project.yml", "w") as f:
               f.write(yml)
           '
-            xcodegen generate
-            PROJECT_PATH="WinterRacing.xcodeproj"
-          fi
+          xcodegen generate
 
           xcodebuild \
-            -project "$PROJECT_PATH" \
+            -project WinterRacing.xcodeproj \
             -scheme WinterRacing \
             -configuration Release \
             -sdk iphoneos \
@@ -63,7 +74,10 @@ workflows:
         script: |
           mkdir -p Payload
           APP_PATH=$(find build/Build/Products/Release-iphoneos -name "*.app" | head -n 1)
+          echo "=== App contents ==="
+          ls -la "$APP_PATH"
           cp -r "$APP_PATH" Payload/
           zip -r WinterRacing.ipa Payload
+          ls -lh WinterRacing.ipa
     artifacts:
       - WinterRacing.ipa
