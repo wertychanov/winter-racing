@@ -5,7 +5,7 @@ workflows:
     environment:
       xcode: latest
     scripts:
-      - name: Generate Xcode project and Build .app
+      - name: Build .app
         script: |
           echo "=== Files in repo ==="
           find . -maxdepth 4 -not -path '*/.*'
@@ -13,13 +13,14 @@ workflows:
           PROJECT_PATH=$(find . -name "*.xcodeproj" | head -n 1)
 
           if [ -z "$PROJECT_PATH" ]; then
-            echo "No .xcodeproj found, generating with XcodeGen..."
-            SWIFT_FILES=$(find . -name "*.swift" -exec dirname {} \; | sort -u)
-            HTML_FILE=$(find . -name "index.html" | head -n 1)
-            PLIST_FILE=$(find . -name "Info.plist" | head -n 1)
+            echo "Installing xcodegen..."
+            brew install xcodegen
 
-            cat <<EOF > project.yml
-          name: WinterRacing
+            python3 -c '
+          import glob, os
+          plists = glob.glob("**/Info.plist", recursive=True)
+          plist_line = f"INFOPLIST_FILE: {plists[0]}" if plists else "GENERATE_INFOPLIST_FILE: YES"
+          yml = f"""name: WinterRacing
           options:
             bundleIdPrefix: com.wertychanov
           targets:
@@ -37,21 +38,18 @@ workflows:
               settings:
                 base:
                   PRODUCT_BUNDLE_IDENTIFIER: com.wertychanov.winterracing
-                  GENERATE_INFOPLIST_FILE: YES
+                  {plist_line}
                   INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
                   INFOPLIST_KEY_UILaunchScreen_Generation: YES
                   INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait"
-          EOF
-
-            if [ -n "$PLIST_FILE" ]; then
-              sed -i '' "s|GENERATE_INFOPLIST_FILE: YES|INFOPLIST_FILE: $PLIST_FILE|g" project.yml
-            fi
-
+          """
+          with open("project.yml", "w") as f:
+              f.write(yml)
+          '
             xcodegen generate
             PROJECT_PATH="WinterRacing.xcodeproj"
           fi
 
-          echo "Using project: $PROJECT_PATH"
           xcodebuild \
             -project "$PROJECT_PATH" \
             -alltargets \
